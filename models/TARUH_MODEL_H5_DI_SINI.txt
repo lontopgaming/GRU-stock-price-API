@@ -1,0 +1,8 @@
+Taruh file model .h5 hasil training kamu di folder ini,
+lalu ganti namanya menjadi PERSIS:
+
+    model_gru_nvda.h5
+
+Setelah itu, panggil endpoint POST /prepare-scaler
+(upload CSV yang SAMA dengan yang dipakai waktu training)
+untuk membangun ulang scaler-nya, tanpa perlu training ulang model.

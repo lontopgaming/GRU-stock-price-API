@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NVDA · Prediksi Harga Berikutnya</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0A0D12;
+    --panel:#12161F;
+    --panel-2:#171C27;
+    --line:#232A38;
+    --text:#E7ECF3;
+    --text-dim:#8792A6;
+    --amber:#F2A93B;
+    --green:#3ECF8E;
+    --red:#E5484D;
+    --mono:'IBM Plex Mono', monospace;
+    --sans:'Inter', sans-serif;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:
+      radial-gradient(1100px 480px at 20% -10%, rgba(242,169,59,0.07), transparent),
+      var(--bg);
+    color:var(--text);
+    font-family:var(--sans);
+    min-height:100vh;
+    display:flex;align-items:center;justify-content:center;
+    padding:24px;
+  }
+  .card{
+    width:100%;max-width:720px;
+    background:var(--panel);border:1px solid var(--line);border-radius:16px;
+    padding:28px 28px 24px;
+  }
+  header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:18px;gap:12px;flex-wrap:wrap;}
+  .eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:0.16em;color:var(--text-dim);text-transform:uppercase;margin:0 0 4px;}
+  h1{margin:0;font-size:21px;font-weight:700;letter-spacing:-0.01em;}
+  .status{display:flex;align-items:center;gap:7px;font-family:var(--mono);font-size:11.5px;color:var(--text-dim);}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--text-dim);}
+  .dot.ok{background:var(--green);box-shadow:0 0 6px var(--green);}
+  .dot.err{background:var(--red);box-shadow:0 0 6px var(--red);}
+
+  /* GRAFIK */
+  #chartWrap{
+    background:var(--panel-2);border:1px solid var(--line);border-radius:12px;
+    padding:16px 16px 8px;margin-bottom:18px;
+  }
+  #chartMeta{
+    display:flex;justify-content:space-between;font-family:var(--mono);
+    font-size:10.5px;color:var(--text-dim);margin-top:6px;padding:0 4px;
+  }
+  .chart-empty{
+    text-align:center;color:var(--text-dim);font-family:var(--mono);
+    font-size:12px;padding:70px 0;
+  }
+
+  /* HASIL / INDIKATOR NAIK-TURUN */
+  .result{
+    display:flex;align-items:center;gap:18px;
+    padding:18px;border-radius:12px;border:1px solid var(--line);
+    background:var(--panel-2);margin-bottom:20px;
+  }
+  .arrow-badge{
+    width:56px;height:56px;border-radius:50%;
+    display:flex;align-items:center;justify-content:center;
+    font-size:26px;flex-shrink:0;
+    background:rgba(135,146,166,0.1);color:var(--text-dim);
+  }
+  .arrow-badge.naik{background:rgba(62,207,142,0.12);color:var(--green);}
+  .arrow-badge.turun{background:rgba(229,72,77,0.12);color:var(--red);}
+  .result-text .label{font-family:var(--mono);font-size:11px;color:var(--text-dim);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:4px;}
+  .result-text .arah{font-size:19px;font-weight:800;text-transform:uppercase;letter-spacing:0.01em;}
+  .arah.naik{color:var(--green);}
+  .arah.turun{color:var(--red);}
+  .arah.stabil{color:var(--text-dim);}
+  .result-text .angka{font-family:var(--mono);font-size:13px;color:var(--text-dim);margin-top:4px;}
+  .result-text .angka b{color:var(--text);font-weight:600;}
+  .placeholder{text-align:center;color:var(--text-dim);font-family:var(--mono);font-size:12.5px;width:100%;padding:6px 0;}
+
+  /* SEGMENTED MODE SWITCH */
+  .switch{
+    display:flex;background:var(--panel-2);border:1px solid var(--line);
+    border-radius:10px;padding:4px;gap:4px;margin-bottom:14px;
+  }
+  .switch button{
+    flex:1;background:transparent;border:none;color:var(--text-dim);
+    font-family:var(--sans);font-weight:600;font-size:13px;
+    padding:10px 12px;border-radius:7px;cursor:pointer;transition:all .15s;
+  }
+  .switch button.active{background:var(--amber);color:#1A1204;}
+  .switch button:not(.active):hover{color:var(--text);}
+
+  .mode-panel{display:none;}
+  .mode-panel.active{display:block;}
+
+  label.field{font-size:11px;color:var(--text-dim);font-family:var(--mono);display:block;margin-bottom:6px;}
+  textarea{
+    width:100%;background:var(--panel-2);border:1px solid var(--line);
+    color:var(--text);padding:10px 12px;border-radius:8px;
+    font-family:var(--mono);font-size:12px;resize:vertical;min-height:80px;
+  }
+  textarea:focus{outline:none;border-color:var(--amber);}
+
+  button.action{
+    width:100%;margin-top:14px;
+    background:var(--amber);color:#1A1204;border:none;
+    font-family:var(--sans);font-weight:700;font-size:14px;
+    padding:13px 16px;border-radius:8px;cursor:pointer;
+    transition:filter .12s, transform .12s;
+  }
+  button.action:hover{filter:brightness(1.08);}
+  button.action:active{transform:scale(0.99);}
+  button.action:disabled{opacity:0.5;cursor:not-allowed;filter:none;}
+
+  button.secondary{
+    background:transparent;border:1px solid var(--line);color:var(--text-dim);
+    font-family:var(--sans);font-weight:600;font-size:11.5px;
+    padding:7px 12px;border-radius:6px;cursor:pointer;
+    transition:all .12s;white-space:nowrap;
+  }
+  button.secondary:hover{border-color:var(--amber);color:var(--amber);}
+  button.secondary:active{transform:scale(0.98);}
+
+  .errbox{
+    display:none;margin-top:12px;font-family:var(--mono);font-size:11.5px;
+    color:var(--red);background:rgba(229,72,77,0.08);border:1px solid rgba(229,72,77,0.25);
+    border-radius:8px;padding:10px 12px;
+  }
+  .errbox.show{display:block;}
+
+  .config{display:flex;gap:8px;align-items:center;margin-top:18px;font-family:var(--mono);font-size:11px;color:var(--text-dim);}
+  .config input{flex:1;background:var(--panel-2);border:1px solid var(--line);color:var(--text);padding:7px 10px;border-radius:6px;font-family:var(--mono);font-size:11.5px;}
+  .config input:focus{outline:none;border-color:var(--amber);}
+</style>
+</head>
+<body>
+<div class="card">
+  <header>
+    <div>
+      <p class="eyebrow">gru forecast · nvda</p>
+      <h1>Prediksi Harga Penutupan Berikutnya</h1>
+    </div>
+    <div class="status"><span class="dot" id="statusDot"></span><span id="statusText">memeriksa server…</span></div>
+  </header>
+
+  <!-- GRAFIK -->
+  <div id="chartWrap">
+    <svg id="chart" width="100%" height="220" viewBox="0 0 660 220" preserveAspectRatio="none" style="display:none;"></svg>
+    <div class="chart-empty" id="chartEmpty">grafik akan muncul di sini setelah prediksi dijalankan</div>
+    <div id="chartMeta"></div>
+  </div>
+
+  <!-- HASIL -->
+  <div class="result" id="resultBox">
+    <div class="placeholder">Belum ada prediksi. Pilih mode di bawah, lalu jalankan.</div>
+  </div>
+
+  <!-- SWITCH MODE -->
+  <div class="switch">
+    <button class="active" id="tabCsv" onclick="pilihMode('csv')">Prediksi dari CSV</button>
+    <button id="tabManual" onclick="pilihMode('manual')">Prediksi Manual</button>
+  </div>
+
+  <!-- MODE: CSV -->
+  <div class="mode-panel active" id="panelCsv">
+    <p style="font-family:var(--mono);font-size:11.5px;color:var(--text-dim);margin:0 0 4px;">
+      Mengambil 60 harga penutupan terakhir dari CSV yang sudah diupload ke server (lewat /train atau /prepare-scaler).
+    </p>
+    <button class="action" onclick="ambilPrediksiCsv()" id="btnCsv">Predict from CSV</button>
+  </div>
+
+  <!-- MODE: MANUAL -->
+  <div class="mode-panel" id="panelManual">
+    <label class="field">60 HARGA PENUTUPAN BERURUTAN, DIPISAH KOMA</label>
+    <textarea id="manualPrices" placeholder="120.5, 121.2, 119.8, ... (total 60 angka)"></textarea>
+    <button class="action" onclick="ambilPrediksiManual()" id="btnManual">Prediksi</button>
+  </div>
+
+  <div class="errbox" id="errBox"></div>
+
+  <div class="config">
+    <span>API BASE URL</span>
+    <input type="text" id="baseUrl" value="http://127.0.0.1:5000">
+    <button class="secondary" onclick="cekStatus()">Cek Ulang</button>
+  </div>
+</div>
+
+<script>
+function baseUrl(){ return document.getElementById('baseUrl').value.replace(/\/$/, ''); }
+
+function pilihMode(mode){
+  document.getElementById('tabCsv').classList.toggle('active', mode === 'csv');
+  document.getElementById('tabManual').classList.toggle('active', mode === 'manual');
+  document.getElementById('panelCsv').classList.toggle('active', mode === 'csv');
+  document.getElementById('panelManual').classList.toggle('active', mode === 'manual');
+  document.getElementById('errBox').classList.remove('show');
+}
+
+async function cekStatus(){
+  const dot = document.getElementById('statusDot');
+  const txt = document.getElementById('statusText');
+  try{
+    const res = await fetch(baseUrl() + '/health');
+    const data = await res.json();
+    dot.className = 'dot ok';
+    txt.textContent = data.model_tersedia ? 'server aktif · model siap' : 'server aktif · model belum ada';
+  }catch(e){
+    dot.className = 'dot err';
+    txt.textContent = 'tidak terhubung ke server';
+  }
+}
+
+function drawChart(dates, prices, predicted){
+  const svg = document.getElementById('chart');
+  document.getElementById('chartEmpty').style.display = 'none';
+  svg.style.display = 'block';
+  svg.innerHTML = '';
+
+  const W = 660, H = 220, padX = 10, padY = 18;
+  const allValues = [...prices, predicted];
+  const min = Math.min(...allValues), max = Math.max(...allValues);
+  const range = (max - min) || 1;
+
+  const n = prices.length;
+  const stepX = (W - padX*2) / n;
+  const scaleY = v => H - padY - ((v - min)/range) * (H - padY*2);
+
+  for(let i=0;i<=3;i++){
+    const y = padY + i*((H-padY*2)/3);
+    const gl = document.createElementNS('http://www.w3.org/2000/svg','line');
+    gl.setAttribute('x1',padX); gl.setAttribute('x2',W-padX);
+    gl.setAttribute('y1',y); gl.setAttribute('y2',y);
+    gl.setAttribute('stroke','#232A38'); gl.setAttribute('stroke-width','1');
+    svg.appendChild(gl);
+  }
+
+  let d = prices.map((p,i) => `${i===0?'M':'L'} ${padX + i*stepX} ${scaleY(p)}`).join(' ');
+  const path = document.createElementNS('http://www.w3.org/2000/svg','path');
+  path.setAttribute('d', d);
+  path.setAttribute('fill','none');
+  path.setAttribute('stroke','#8792A6');
+  path.setAttribute('stroke-width','2');
+  path.setAttribute('stroke-linejoin','round');
+  svg.appendChild(path);
+
+  const defs = document.createElementNS('http://www.w3.org/2000/svg','defs');
+  defs.innerHTML = `<linearGradient id="gradArea" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#8792A6" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#8792A6" stop-opacity="0"/>
+    </linearGradient>`;
+  svg.appendChild(defs);
+  const areaD = d + ` L ${padX + (n-1)*stepX} ${H-padY} L ${padX} ${H-padY} Z`;
+  const area = document.createElementNS('http://www.w3.org/2000/svg','path');
+  area.setAttribute('d', areaD);
+  area.setAttribute('fill', 'url(#gradArea)');
+  area.setAttribute('stroke','none');
+  svg.insertBefore(area, path);
+
+  const lastX = padX + (n-1)*stepX, lastY = scaleY(prices[n-1]);
+  const predX = W - padX, predY = scaleY(predicted);
+  const naik = predicted >= prices[n-1];
+  const color = naik ? '#3ECF8E' : '#E5484D';
+
+  const predLine = document.createElementNS('http://www.w3.org/2000/svg','path');
+  predLine.setAttribute('d', `M ${lastX} ${lastY} L ${predX} ${predY}`);
+  predLine.setAttribute('fill','none');
+  predLine.setAttribute('stroke', color);
+  predLine.setAttribute('stroke-width','2.2');
+  predLine.setAttribute('stroke-dasharray','4,4');
+  svg.appendChild(predLine);
+
+  const dotLast = document.createElementNS('http://www.w3.org/2000/svg','circle');
+  dotLast.setAttribute('cx',lastX); dotLast.setAttribute('cy',lastY); dotLast.setAttribute('r',3);
+  dotLast.setAttribute('fill','#8792A6');
+  svg.appendChild(dotLast);
+
+  const dotPred = document.createElementNS('http://www.w3.org/2000/svg','circle');
+  dotPred.setAttribute('cx',predX); dotPred.setAttribute('cy',predY); dotPred.setAttribute('r',4.5);
+  dotPred.setAttribute('fill',color);
+  svg.appendChild(dotPred);
+
+  document.getElementById('chartMeta').innerHTML =
+    `<span>${dates[0]}</span><span>${dates[dates.length-1]} → prediksi</span>`;
+}
+
+function tampilkanHasil(harga_terakhir, prediksi, arah, pct){
+  const box = document.getElementById('resultBox');
+  const panah = arah === 'naik' ? '↑' : (arah === 'turun' ? '↓' : '→');
+  box.innerHTML = `
+    <div class="arrow-badge ${arah}">${panah}</div>
+    <div class="result-text">
+      <div class="label">Prediksi Arah Harga</div>
+      <div class="arah ${arah}">${arah.toUpperCase()}${pct !== null ? ' · ' + (pct>=0?'+':'') + pct.toFixed(2) + '%' : ''}</div>
+      <div class="angka">Harga terakhir: <b>$${harga_terakhir.toFixed(2)}</b> → Prediksi: <b>$${prediksi.toFixed(2)}</b></div>
+    </div>
+  `;
+}
+
+function tentukanArah(terakhir, prediksi){
+  if(prediksi > terakhir) return 'naik';
+  if(prediksi < terakhir) return 'turun';
+  return 'stabil';
+}
+
+async function ambilPrediksiCsv(){
+  const btn = document.getElementById('btnCsv');
+  const errBox = document.getElementById('errBox');
+  errBox.className = 'errbox';
+  btn.disabled = true;
+  btn.textContent = 'Memproses…';
+
+  try{
+    const res = await fetch(baseUrl() + '/predict-from-csv');
+    const data = await res.json();
+
+    if(res.ok){
+      drawChart(data.riwayat_tanggal, data.riwayat_harga, data.prediksi_harga_berikutnya);
+      tampilkanHasil(data.harga_terakhir, data.prediksi_harga_berikutnya, data.arah, data.persentase_perubahan);
+    } else {
+      errBox.textContent = data.error || 'Gagal mengambil prediksi.';
+      errBox.classList.add('show');
+    }
+  }catch(e){
+    errBox.textContent = 'Tidak bisa menghubungi server: ' + e.message;
+    errBox.classList.add('show');
+  }
+  btn.disabled = false;
+  btn.textContent = 'Predict from CSV';
+}
+
+async function ambilPrediksiManual(){
+  const raw = document.getElementById('manualPrices').value;
+  const btn = document.getElementById('btnManual');
+  const errBox = document.getElementById('errBox');
+  errBox.className = 'errbox';
+
+  const prices = raw.split(',').map(s => parseFloat(s.trim())).filter(n => !isNaN(n));
+  if(prices.length !== 60){
+    errBox.textContent = `Jumlah angka valid: ${prices.length}. Harus tepat 60.`;
+    errBox.classList.add('show');
+    return;
+  }
+
+  btn.disabled = true;
+  btn.textContent = 'Memproses…';
+
+  try{
+    const res = await fetch(baseUrl() + '/predict', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({close_prices: prices})
+    });
+    const data = await res.json();
+
+    if(res.ok){
+      const terakhir = prices[prices.length-1];
+      const prediksi = data.prediksi_harga_berikutnya;
+      const arah = tentukanArah(terakhir, prediksi);
+      const pct = ((prediksi - terakhir) / terakhir) * 100;
+
+      // label sumbu-x generik karena input manual tidak punya tanggal asli
+      const labelHari = prices.map((_, i) => `T-${prices.length - i}`);
+      drawChart(labelHari, prices, prediksi);
+      tampilkanHasil(terakhir, prediksi, arah, pct);
+    } else {
+      errBox.textContent = data.error || 'Gagal mendapat prediksi.';
+      errBox.classList.add('show');
+    }
+  }catch(e){
+    errBox.textContent = 'Tidak bisa menghubungi server: ' + e.message;
+    errBox.classList.add('show');
+  }
+  btn.disabled = false;
+  btn.textContent = 'Prediksi';
+}
+
+cekStatus();
+</script>
+</body>
+</html>
